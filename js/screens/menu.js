@@ -66,6 +66,14 @@ export function createMenuScreen() {
             },
             [el("span", { class: "emoji", text: "🔀" }), el("span", { text: "Game Flow" })]
           ),
+          el(
+            "button",
+            {
+              class: "menu-btn",
+              on: { click: () => Router.go("card-text") },
+            },
+            [el("span", { class: "emoji", text: "📷" }), el("span", { text: "Card Text" })]
+          ),
         ]),
       ]);
       container.append(screen);

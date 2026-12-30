@@ -14,6 +14,7 @@ import { createRandomWordPlayScreen } from "./screens/random-word/randomWordPlay
 import { createFlowListScreen } from "./screens/flow/flowListScreen.js";
 import { createFlowEditScreen } from "./screens/flow/flowEditScreen.js";
 import { createFlowPlayScreen } from "./screens/flow/flowPlayScreen.js";
+import { createCardTextScreen } from "./screens/card-text/cardTextScreen.js";
 import { enableWakeLock } from "./services/wakeLock.js";
 
 const outlet = document.getElementById("app");
@@ -36,6 +37,7 @@ const router = new Router(
     flow: createFlowListScreen,
     "flow-edit": createFlowEditScreen,
     "flow-play": createFlowPlayScreen,
+    "card-text": createCardTextScreen,
   },
   "menu"
 );
