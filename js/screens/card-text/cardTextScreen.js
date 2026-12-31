@@ -1,5 +1,6 @@
 import { el } from "../../utils/dom.js";
 import { Router } from "../../router.js";
+import { cleanImageText } from "./ocrText.js";
 
 const OCR_SCRIPT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
 let libraryPromise;
@@ -36,6 +37,15 @@ export function createCardTextScreen() {
       const status = el("p", { class: "card-text-status", role: "status", "aria-live": "polite" });
       const preview = el("img", { class: "card-text-preview", alt: "Selected card", hidden: true });
       const result = el("textarea", { id: "card-text-result", rows: "7", placeholder: "Extracted text will appear here." });
+      const rawResult = el("textarea", { id: "card-text-raw-result", rows: "7", readOnly: true });
+      const rawDetails = el("details", { class: "card-text-field", hidden: true }, [
+        el("summary", { text: "Show unfiltered text" }),
+        el("label", { class: "card-text-field", for: "card-text-raw-result" }, ["Unfiltered text", rawResult]),
+      ]);
+      const imageType = el("select", { id: "card-text-image-type" }, [
+        el("option", { value: "image", text: "Image or screenshot (reduce icon noise)" }),
+        el("option", { value: "card", text: "Card or document (unfiltered)" }),
+      ]);
       const language = el("select", { id: "card-text-language" }, [
         el("option", { value: "eng", text: "English" }),
         el("option", { value: "nld", text: "Dutch" }),
@@ -55,6 +65,7 @@ export function createCardTextScreen() {
         cameraButton.disabled = busy;
         fileButton.disabled = busy;
         language.disabled = busy;
+        imageType.disabled = busy;
         scanButton.disabled = busy || !image;
         copyButton.disabled = busy || !result.value.trim();
       }
@@ -73,6 +84,9 @@ export function createCardTextScreen() {
         preview.src = previewUrl;
         preview.hidden = false;
         result.value = "";
+        rawResult.value = "";
+        rawDetails.hidden = true;
+        rawDetails.open = false;
         status.textContent = "Image ready. Choose its language and extract the text.";
         updateControls();
       }
@@ -81,6 +95,10 @@ export function createCardTextScreen() {
         if (!image || busy) return;
         busy = true;
         updateControls();
+        result.value = "";
+        rawResult.value = "";
+        rawDetails.hidden = true;
+        rawDetails.open = false;
         status.textContent = "Loading text recognition…";
         try {
           const ocr = await loadOcr();
@@ -91,12 +109,26 @@ export function createCardTextScreen() {
             },
           });
           if (!active) return;
+          if (imageType.value === "image") {
+            await worker.setParameters({ tessedit_pageseg_mode: "11" });
+            if (!active) return;
+          }
           const { data } = await worker.recognize(image);
           if (!active) return;
-          result.value = data.text.trim();
-          status.textContent = result.value
-            ? "Text extracted. Review and edit it before copying."
-            : "No text found. Try a clearer, well-lit photo.";
+          const rawText = data.text.trim();
+          if (imageType.value === "image" && rawText) {
+            result.value = cleanImageText(data.lines);
+            rawResult.value = rawText;
+            rawDetails.hidden = false;
+            status.textContent = result.value
+              ? "Low-confidence text was removed. Check the image and unfiltered text for missing words before copying."
+              : "No confident text found. Check the image and unfiltered text or try a clearer image.";
+          } else {
+            result.value = rawText;
+            status.textContent = rawText
+              ? "Text extracted. Review and edit it before copying."
+              : "No text found. Try a clearer, well-lit photo.";
+          }
         } catch (error) {
           console.error("Card text recognition failed:", error);
           if (active) status.textContent = "Could not extract text. Check your connection and image, then try again.";
@@ -136,11 +168,13 @@ export function createCardTextScreen() {
             el("p", { class: "card-text-hint", text: "Recognition runs on your device. An internet connection is needed to load the recognition software and language data." }),
             el("div", { class: "card-text-actions" }, [cameraButton, fileButton, cameraInput, fileInput]),
             preview,
-            el("label", { class: "card-text-field", for: "card-text-language" }, ["Card language", language]),
+            el("label", { class: "card-text-field", for: "card-text-image-type" }, ["Image type", imageType]),
+            el("label", { class: "card-text-field", for: "card-text-language" }, ["Text language", language]),
             scanButton,
             status,
             el("label", { class: "card-text-field", for: "card-text-result" }, ["Extracted text", result]),
             copyButton,
+            rawDetails,
           ]),
         ]),
       ]));

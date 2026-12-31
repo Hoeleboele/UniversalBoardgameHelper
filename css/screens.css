@@ -114,6 +114,10 @@
   font-weight: 600;
 }
 
+.card-text-field[hidden] {
+  display: none;
+}
+
 .card-text-field select,
 .card-text-field textarea {
   width: 100%;
